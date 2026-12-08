@@ -1,159 +1,96 @@
-import { useState, useRef } from "react";
+﻿import { useRef, useState } from "react";
 import axios from "axios";
 
-const UploadForm = ({ setResult }) => {
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+export default function UploadForm({ setResult }) {
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const inputRef = useRef(null);
+  const [error, setError] = useState("");
+  const input = useRef(null);
 
-  const handleDrag = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setFile(e.dataTransfer.files[0]);
-    }
-  };
-
-  const handleChange = (e) => {
-    e.preventDefault();
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!file) {
-      alert("Please upload a resume");
+  function chooseFile(candidate) {
+    if (loading || !candidate) return;
+    setResult(null);
+    if (!/\.(pdf|docx)$/i.test(candidate.name)) {
+      setFile(null);
+      setError("Choose a PDF or DOCX resume.");
       return;
     }
+    if (candidate.size > MAX_FILE_BYTES || candidate.size === 0) {
+      setFile(null);
+      setError("Choose a nonempty resume up to 10 MB.");
+      return;
+    }
+    setFile(candidate);
+    setError("");
+  }
 
+  async function submit(event) {
+    event.preventDefault();
+    if (!file || loading) return;
+
+    setLoading(true);
+    setError("");
+    setResult(null);
     const formData = new FormData();
     formData.append("file", file);
 
     try {
-      setLoading(true);
-      const response = await axios.post(
-        "http://127.0.0.1:8000/analyze",
-        formData
-      );
-      setResult(response.data);
-    } catch (error) {
-      console.error(error);
-      alert("Error analyzing resume");
+      const { data } = await axios.post("/api/analyze", formData, { timeout: 120_000 });
+      setResult(data);
+    } catch (requestError) {
+      const detail = requestError.response?.data?.detail;
+      setError(typeof detail === "string" ? detail : "Could not analyze the resume. Check that the server is running and try again.");
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="w-full">
-      <div 
-        className={`relative flex flex-col items-center justify-center w-full min-h-[300px] p-8 border-2 border-dashed rounded-3xl transition-all duration-300 ease-out bg-slate-900/40 backdrop-blur-md overflow-hidden ${
-          dragActive 
-            ? 'border-blue-500 bg-blue-500/10 scale-[1.02]' 
-            : 'border-slate-700/50 hover:border-slate-600 hover:bg-slate-800/60'
-        }`}
-        onDragEnter={handleDrag}
-        onDragLeave={handleDrag}
-        onDragOver={handleDrag}
-        onDrop={handleDrop}
-        onClick={() => inputRef.current.click()}
+    <form onSubmit={submit} className="space-y-5 text-center" aria-busy={loading}>
+      <div
+        className={`rounded-3xl border-2 border-dashed p-8 sm:p-12 ${dragActive ? "border-blue-400 bg-blue-950" : "border-slate-600 bg-slate-900/80"}`}
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (!loading) setDragActive(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setDragActive(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragActive(false);
+          chooseFile(event.dataTransfer.files[0]);
+        }}
       >
+        <p className="text-xl font-medium text-white">Drop your resume here</p>
+        <p className="mt-2 text-sm text-slate-300">Text-based PDF or DOCX, up to 10 MB</p>
         <input
-          ref={inputRef}
+          ref={input}
           type="file"
           accept=".pdf,.docx"
-          className="hidden"
-          onChange={handleChange}
+          hidden
+          disabled={loading}
+          onChange={(event) => {
+            chooseFile(event.target.files[0]);
+            event.target.value = "";
+          }}
         />
-
-        <div className="flex flex-col items-center z-10 pointer-events-none">
-          {/* Fixed Size Icon Container */}
-          <div className="w-20 h-20 mb-6 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center border border-slate-700/50 shadow-inner group transition-transform duration-300">
-            <svg 
-              xmlns="http://www.w3.org/2000/svg" 
-              className={`w-10 h-10 text-blue-500 transition-transform duration-500 ${file ? 'scale-110 text-green-400' : 'group-hover:scale-110'}`} 
-              fill="none" 
-              viewBox="0 0 24 24" 
-              stroke="currentColor"
-            >
-              {file ? (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 13l4 4L19 7" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-              )}
-            </svg>
-          </div>
-
-          <h3 className="text-xl font-medium text-white mb-2">
-            {file ? "Resume Uploaded" : "Drop your resume here"}
-          </h3>
-          <p className="text-slate-400 text-sm font-light mb-6">
-            Supported formats: PDF, DOCX (Max 10MB)
-          </p>
-
-          {file ? (
-            <div className="inline-flex items-center gap-3 px-4 py-2 bg-slate-800/80 border border-slate-700 rounded-full shadow-lg">
-              <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
-              <span className="text-sm font-medium text-slate-200">
-                {file.name.length > 25 ? file.name.substring(0, 25) + "..." : file.name}
-              </span>
-            </div>
-          ) : (
-            <span className="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-600 rounded-full text-sm font-medium transition-colors text-white pointer-events-auto cursor-pointer shadow-md">
-              Browse Files
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-8 flex justify-center">
-        <button
-          type="submit"
-          disabled={loading || !file}
-          className={`relative overflow-hidden group px-8 py-4 rounded-full font-medium tracking-wide transition-all duration-300 shadow-[0_0_40px_-10px_rgba(59,130,246,0.5)] ${
-            loading || !file 
-              ? 'bg-slate-800 text-slate-400 cursor-not-allowed border border-slate-700' 
-              : 'bg-blue-600 hover:bg-blue-500 text-white hover:-translate-y-1 hover:shadow-[0_0_60px_-15px_rgba(59,130,246,0.7)]'
-          }`}
-        >
-          {loading ? (
-            <div className="flex items-center justify-center gap-3">
-              <svg className="animate-spin h-5 w-5 text-slate-300" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              <span>Analyzing Document...</span>
-            </div>
-          ) : (
-            <div className="flex items-center justify-center gap-2">
-              <span>Initialize Analysis</span>
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 opacity-70 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-              </svg>
-            </div>
-          )}
+        <button type="button" onClick={() => input.current.click()} disabled={loading}
+          className="mt-5 rounded-full border border-slate-600 px-5 py-2 text-white hover:bg-slate-800 disabled:opacity-50">
+          {file ? "Change file" : "Browse files"}
         </button>
+        {file && <p className="mt-4 text-sm text-blue-200 wrap-anywhere">{file.name}</p>}
       </div>
+
+      <p className="text-sm text-slate-400">Analysis sends the extracted resume text to Google Gemini.</p>
+      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      <button type="submit" disabled={loading || !file}
+        className="rounded-full bg-blue-600 px-7 py-3 font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-700">
+        {loading ? "Analyzing resume…" : "Analyze resume"}
+      </button>
     </form>
   );
-};
-
-export default UploadForm;
-
-
-
-
+}
