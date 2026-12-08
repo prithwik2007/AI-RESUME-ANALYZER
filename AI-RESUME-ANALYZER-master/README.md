@@ -1,6 +1,6 @@
 # AI Resume Analyzer
 
-Upload a text-based PDF or DOCX resume to get an estimated resume score, strengths, practical edits, skills to consider, ATS recommendations, and interview questions grounded in your experience.
+Upload a PDF (including scans) or DOCX resume to get an estimated resume score, strengths, practical edits, skills to consider, ATS recommendations, and interview questions grounded in your experience.
 
 ## Local setup
 
@@ -35,7 +35,7 @@ Run `npm ci` and `npm run build` in `frontend`. Start `python -m uvicorn main:ap
 
 Send a multipart request with a `file` field to `POST /api/analyze`. The response contains `analysis` and `interview_questions` objects. `GET /api/health` checks whether the server is running.
 
-Files are limited to 10 MB and 40,000 extracted characters. Image-only scans need OCR before upload. The app does not keep an upload history. It sends extracted resume text to Google Gemini for analysis. The score estimates clarity, evidence of impact, and ATS readability.
+Files are limited to 10 MB and 40,000 extracted characters. The app does not keep an upload history. It sends extracted text to Google Gemini for analysis. If no selectable text is found in a PDF, it sends the PDF itself so Gemini can read the scan. For image-only DOCX files, export the pages as a PDF before uploading. The score estimates clarity, evidence of impact, and ATS readability.
 
 ## Checks
 

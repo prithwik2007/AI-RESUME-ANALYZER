@@ -45,3 +45,25 @@ class PdfUploadTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json()["analysis"]["score"], 72)
         self.assertEqual(response.call_args.kwargs["contents"], "Built a dashboard")
+
+
+class ScannedPdfTests(unittest.TestCase):
+    def test_scanned_pdf_reaches_gemini_and_unreadable_scan_is_rejected(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        buffer = BytesIO()
+        Image.new("RGB", (100, 100), "white").save(buffer, format="PDF")
+        scanned_pdf = buffer.getvalue()
+
+        with TestClient(app) as client, patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}):
+            with patch("gemini_service.genai.Client") as provider:
+                generate = provider.return_value.__enter__.return_value.models.generate_content
+                generate.return_value.text = '{"report":null}'
+                response = client.post("/api/analyze", files={"file": ("scan.pdf", scanned_pdf)})
+
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("clearer scan", response.json()["detail"])
+        self.assertEqual(generate.call_args.kwargs["contents"].inline_data.data, scanned_pdf)
+        self.assertEqual(generate.call_args.kwargs["contents"].inline_data.mime_type, "application/pdf")

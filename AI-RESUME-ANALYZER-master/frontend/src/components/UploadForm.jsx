@@ -1,4 +1,4 @@
-﻿import { useRef, useState } from "react";
+import { useRef, useState } from "react";
 import axios from "axios";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -66,7 +66,7 @@ export default function UploadForm({ setResult }) {
         }}
       >
         <p className="text-xl font-medium text-white">Drop your resume here</p>
-        <p className="mt-2 text-sm text-slate-300">Text-based PDF or DOCX, up to 10 MB</p>
+        <p className="mt-2 text-sm text-slate-300">PDF (including scans) or DOCX, up to 10 MB</p>
         <input
           ref={input}
           type="file"
@@ -85,7 +85,7 @@ export default function UploadForm({ setResult }) {
         {file && <p className="mt-4 text-sm text-blue-200 wrap-anywhere">{file.name}</p>}
       </div>
 
-      <p className="text-sm text-slate-400">Analysis sends the extracted resume text to Google Gemini.</p>
+      <p className="text-sm text-slate-400">Analysis sends extracted resume text or a scanned PDF to Google Gemini.</p>
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
       <button type="submit" disabled={loading || !file}
         className="rounded-full bg-blue-600 px-7 py-3 font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-700">
